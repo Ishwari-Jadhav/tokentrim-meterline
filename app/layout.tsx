@@ -18,7 +18,11 @@ export const metadata: Metadata = {
     "Analyze, compare, and optimize LLM inference spend across providers with TokenTrim by Meterline.",
 };
 
-export default function RootLayout({ children }: LayoutProps<"/">) {
+export default function RootLayout({
+  children,
+}: Readonly<{
+  children: React.ReactNode;
+}>) {
   return (
     <html
       lang="en"
