@@ -2,11 +2,11 @@
 
 TokenTrim is a free, no-signup LLM cost optimizer built for engineering leaders and technical founders running production AI workloads across multiple model providers. Users describe their workloads in plain English (or enter them manually), and TokenTrim computes deterministic, non-double-counted savings across model downgrades, prompt caching, batch pricing, smart routing, and Meterline's assumed 20% committed-use capacity discount. Every audit generates a privacy-safe shareable link and dynamic Open Graph preview card for internal budget reviews.
 
-**Live URL:** `[TODO: Add deployed Vercel URL, e.g. https://tokentrim-meterline.vercel.app]`
+**Live URL:** `tokentrim-meterline.vercel.app`
 
 ## Screenshots & Demo
 
-**Demo Video:** `[TODO: Add 2–3 minute Loom/YouTube walkthrough link]`
+**Demo Video:** `[Watch Demo Video](docs/demo/demo.mp4)`
 
 | Screen | Preview |
 | --- | --- |
