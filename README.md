@@ -1,36 +1,84 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# TokenTrim — LLM Cost Optimizer (by Meterline)
 
-## Getting Started
+TokenTrim is a free, no-signup LLM cost optimizer built for engineering leaders and technical founders running production AI workloads across multiple model providers. Users describe their workloads in plain English (or enter them manually), and TokenTrim computes deterministic, non-double-counted savings across model downgrades, prompt caching, batch pricing, smart routing, and Meterline's assumed 20% committed-use capacity discount. Every audit generates a privacy-safe shareable link and dynamic Open Graph preview card for internal budget reviews.
 
-First, run the development server:
+**Live URL:** `[TODO: Add deployed Vercel URL, e.g. https://tokentrim-meterline.vercel.app]`
+
+## Screenshots & Demo
+
+**Demo Video:** `[TODO: Add 2–3 minute Loom/YouTube walkthrough link]`
+
+| Screen | Preview |
+| --- | --- |
+| Hero & Plain-English Intake | `![Hero and Plain-English Intake](docs/screenshots/hero.png)` |
+| Multi-Line Workload Form & Inferred Badges | `![Workload Form](docs/screenshots/workload-form.png)` |
+| Results Dashboard & Savings Bar Chart | `![Results Dashboard](docs/screenshots/results-dashboard.png)` |
+| Shareable Public Report (`/r/[id]`) | `![Shareable Report](docs/screenshots/public-report.png)` |
+
+> Place captured screenshots in `docs/screenshots/` matching the relative paths above.
+
+## Quick Start
+
+### Prerequisites
+
+- Node.js 20+ (CI runs on Node 20; local dev tested on Node 24)
+- npm 10+
+
+### 1. Install Dependencies
 
 ```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+npm install
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+### 2. Configure Environment Variables
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+Copy `.env.example` to `.env.local` and fill in the keys you want enabled:
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+```bash
+cp .env.example .env.local
+```
 
-## Learn More
+| Variable | Required? | Purpose |
+| --- | --- | --- |
+| `GEMINI_API_KEY` | Optional | Enables plain-English AI intake via `gemini-2.5-flash`. If missing, the UI gracefully falls back to the manual form. |
+| `NEXT_PUBLIC_SUPABASE_URL` | Optional | Supabase project URL for persistent report storage. If missing, falls back to local JSON (`os.tmpdir()/tokentrim-reports.json`) + in-memory `Map`. |
+| `NEXT_PUBLIC_SUPABASE_ANON_KEY` | Optional | Public Supabase anon key reserved for future client-side auth/reads. |
+| `SUPABASE_SERVICE_ROLE_KEY` | Optional | Server-only key used by `lib/db.ts` to write and query `public.reports`. |
+| `RESEND_API_KEY` | Optional | Enables transactional report emails via Resend. If missing, payloads log cleanly to the server console. |
+| `NEXT_PUBLIC_APP_URL` | Optional | Canonical base URL for share links (e.g. `http://localhost:3001` locally, Vercel domain in prod). |
 
-To learn more about Next.js, take a look at the following resources:
+To enable Supabase persistence, run [`supabase/schema.sql`](supabase/schema.sql) once in the Supabase SQL Editor.
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+### 3. Run Locally on Port 3001
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+```bash
+npx next dev -p 3001
+```
 
-## Deploy on Vercel
+Open `http://localhost:3001`. You can also verify tests, types, and lint locally:
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+```bash
+npm run typecheck
+npm run lint
+npm run test
+```
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+### 4. Deploy to Vercel
+
+1. Push the repository to GitHub.
+2. Import the repository into Vercel (framework preset: **Next.js**).
+3. Add the environment variables above in **Project Settings → Environment Variables** (set `NEXT_PUBLIC_APP_URL` to your production URL).
+4. Deploy. CI (`.github/workflows/ci.yml`) runs `lint`, `typecheck`, and `test` on every push to `main`.
+
+## Decisions
+
+1. **Deterministic TypeScript math instead of LLM-estimated savings.**
+   LLMs frequently hallucinate unit rates and double-count overlapping discounts. By restricting Gemini strictly to *structured intake parsing* (`app/api/intake/route.ts`) and executing every calculation in pure TypeScript (`lib/cost-engine.ts`), every dollar figure is reproducible, unit-tested, and verifiable.
+2. **Strict sequential lever ordering (no double counting).**
+   The five levers apply strictly to the *remaining* balance after the previous lever: Model Downgrade → Prompt Caching (on the *recommended* model, not the old one) → Batch Pricing → Smart Routing (30% split to cheapest small model) → Assumed 20% Meterline committed capacity. This sacrifices slightly flashier headline numbers in exchange for CFO-credible math.
+3. **Graceful fallbacks when external API keys are absent.**
+   TokenTrim works end-to-end without `GEMINI_API_KEY`, Supabase credentials, or `RESEND_API_KEY`: intake falls back to the manual form with starter samples, storage falls back to a local temp JSON store + `Map`, and email logs cleanly without throwing. Reviewers and local contributors can run the complete flow in seconds.
+4. **Recomputing reports server-side on `POST /api/reports` and stripping lead PII from public reads.**
+   Even though the client sends `report`, the server recomputes `calculateWorkloadReport(lines)` before saving so shared `/r/[id]` links cannot be spoofed with tampered savings. `getReportById` returns only `{ id, createdAt, lines, report }`, ensuring `email` and `companyName` never leak into public pages, metadata, or OG images.
+5. **Pinning Vitest to v4 (`vitest@^4`) and keeping Next.js 16 `cacheComponents` compatible.**
+   Vitest 5 requires Node 22+ and conflicted with `@types/node@^20` and our Node 20 GitHub Actions target, so we pinned `vitest@^4`. Similarly, we omitted incompatible `runtime` / `dynamic` segment exports and wrapped `/r/[id]` data loading in `<Suspense>` to work cleanly with Next.js 16's partial prerendering.
